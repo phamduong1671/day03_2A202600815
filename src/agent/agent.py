@@ -1,3 +1,4 @@
+import json
 import os
 import re
 from typing import List, Dict, Any, Optional
@@ -23,7 +24,12 @@ class ReActAgent:
         1.  Available tools and their descriptions.
         2.  Format instructions: Thought, Action, Observation.
         """
-        tool_descriptions = "\n".join([f"- {t['name']}: {t['description']}" for t in self.tools])
+        tool_descriptions = "\n".join(
+            [
+                f"- {self._tool_attr(t, 'name')}: {self._tool_attr(t, 'description')}"
+                for t in self.tools
+            ]
+        )
         return f"""
         You are an intelligent assistant. You have access to the following tools:
         {tool_descriptions}
@@ -63,12 +69,31 @@ class ReActAgent:
         logger.log_event("AGENT_END", {"steps": steps})
         return "Not implemented. Fill in the TODOs!"
 
+    def _tool_attr(self, tool: Any, name: str, default: Any = None) -> Any:
+        if isinstance(tool, dict):
+            return tool.get(name, default)
+        return getattr(tool, name, default)
+
     def _execute_tool(self, tool_name: str, args: str) -> str:
         """
         Helper method to execute tools by name.
         """
         for tool in self.tools:
-            if tool['name'] == tool_name:
-                # TODO: Implement dynamic function calling or simple if/else
-                return f"Result of {tool_name}"
+            if self._tool_attr(tool, "name") == tool_name:
+                handler = self._tool_attr(tool, "handler")
+                input_model = self._tool_attr(tool, "input_model")
+                if not callable(handler):
+                    return f"Result of {tool_name}"
+                try:
+                    parsed_args: Any = args
+                    if isinstance(args, str):
+                        parsed_args = json.loads(args)
+                    if input_model is not None and isinstance(parsed_args, dict):
+                        parsed_args = input_model.model_validate(parsed_args)
+                    result = handler(parsed_args)
+                    if hasattr(result, "model_dump_json"):
+                        return result.model_dump_json()
+                    return str(result)
+                except Exception as exc:
+                    return f"Tool execution error for {tool_name}: {exc}"
         return f"Tool {tool_name} not found."
