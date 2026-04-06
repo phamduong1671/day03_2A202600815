@@ -1,16 +1,16 @@
 import os
 import re
 from typing import List, Dict, Any, Optional
-from src.core.llm_provider import LLMProvider
+#from src.core.llm_provider import LLMProvider
 from src.telemetry.logger import logger
-
+from src.core.openai_provider import OpenAIProvider
 class ReActAgent:
     """
     SKELETON: A ReAct-style Agent that follows the Thought-Action-Observation loop.
     Students should implement the core loop logic and tool execution.
     """
     
-    def __init__(self, llm: LLMProvider, tools: List[Dict[str, Any]], max_steps: int = 5):
+    def __init__(self, llm: OpenAIProvider, tools: List[Dict[str, Any]], max_steps: int = 5):
         self.llm = llm
         self.tools = tools
         self.max_steps = max_steps
@@ -44,7 +44,7 @@ class ReActAgent:
         3. Append Observation to prompt and repeat until Final Answer.
         """
         logger.log_event("AGENT_START", {"input": user_input, "model": self.llm.model_name})
-        
+        conver_his=f"User: {user_input}"
         current_prompt = user_input
         steps = 0
 
